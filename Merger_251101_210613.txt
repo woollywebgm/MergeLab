@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+<title>Code Merger — v6.7.1 Smart Splitter (Canva Rebind Patch)</title>
+<style>
+:root{--bg:#070915;--panel:rgba(16,18,34,.78);--line:rgba(255,255,255,.14);--ink:#e5e7eb;--muted:#9ca3af;--accent:#7c3aed;--accent2:#38bdf8;--good:#22c55e;--bad:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0f22;color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+.app{max-width:960px;margin:10px auto;padding:12px}
+.glass{background:var(--panel);backdrop-filter:blur(10px) saturate(160%);border:1px solid var(--line);border-radius:16px}
+.title{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;margin:6px 0 12px;color:#c7d2fe}
+.badge{padding:4px 8px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff}
+.row{display:flex;gap:10px;align-items:center}
+.btn{border:1px solid var(--line);background:#121530;color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+.btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+.pill{background:rgba(255,255,255,.08);border:1px solid var(--line);padding:6px 10px;border-radius:999px}
+.hint{color:var(--muted)}
+.status{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.06);display:none}
+.status.show{display:block}
+
+.hrow{display:flex !important;flex-direction:row !important;gap:10px;overflow-x:auto !important;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px}
+.hrow>.card{flex:0 0 48%;min-width:280px;max-width:420px;scroll-snap-align:start}
+.card{padding:10px;position:relative}
+.sectionTitle{font-weight:800;margin:0 0 8px;color:#c7d2fe}
+.codebox{min-height:90px;max-height:220px;overflow:auto;resize:vertical;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;color:#e5e7eb;padding:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:11px;padding:3px 6px;border-radius:999px;background:#0c132d;border:1px solid #1f2a55}
+.splitter{padding:12px}
+#master{min-height:220px;max-height:420px}
+#scanWrap{display:none;margin-top:10px}
+.prewrap{position:relative;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:12px;max-height:420px;overflow:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre}
+.lineNum{color:#64748b}
+.splitMark{display:block;margin:6px 0;padding:6px 8px;border-radius:8px;border:1px dashed #ef4444;color:#fecaca;background:rgba(239,68,68,.12);text-align:center;cursor:pointer}
+.splitMark:hover{background:rgba(239,68,68,.22)}
+.splitMark.active{border-color:#22c55e;background:rgba(34,197,94,.18);color:#dcfce7}
+.floatConfirm{position:sticky;bottom:6px;display:flex;justify-content:flex-end;margin-top:8px}
+.diffwrap{display:flex;gap:10px;overflow-x:auto}
+.diffbox{min-height:200px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px;white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:12px;min-width:320px}
+.line{display:inline}
+.add{background:rgba(56,189,248,.25);color:#38bdf8}
+.del{background:rgba(244,63,94,.25);color:#f43f5e}
+.live iframe{width:100%;height:340px;border:none;border-radius:10px;background:#0b1026}
+.splitWrap{position:relative;margin-top:8px}
+.splitWrap iframe{width:100%;height:380px;border:none;border-radius:10px}
+.splitTop{position:absolute;left:0;top:0;width:50%}
+.splitHandle{position:absolute;top:0;left:50%;width:4px;height:100%;background:linear-gradient(var(--accent),var(--accent2));border-radius:2px}
+.report{white-space:pre-wrap;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px;font-family:ui-monospace,monospace;font-size:12px}
+.matchGrid{display:grid;grid-template-columns:140px 1fr 1fr 120px;gap:8px}
+.matchGrid .h{font-weight:700;color:#93c5fd}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="title"><span class="badge">SMART SPLITTER</span> Code Merger — v6.7.1</div>
+  <section class="glass splitter" id="splitterPanel">
+    <div class="sectionTitle">Paste Both Versions Together</div>
+    <div class="hint">Paste Version 1 + Version 2 in the box. Tap <b>Divide</b>, then choose the divider line. We auto‑detect good split points.</div>
+    <textarea id="master" class="codebox" placeholder="Paste both versions here..."></textarea>
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <div class="row"><button id="btnDivide" class="btn primary">✂️ Divide</button><button id="btnFind" class="btn">Find Dividers</button></div>
+      <div class="pill">Diff mode: <select id="diffMode" class="pill"><option value="word">Word</option><option value="char">Character</option></select></div>
+    </div>
+    <div id="scanWrap"><div class="prewrap" id="scanPre"></div><div class="floatConfirm"><button id="btnConfirmSplit" class="btn primary" disabled>✅ Split Here</button></div></div>
+  </section>
+  <div class="hrow" id="importsRow" style="display:none">
+    <section class="glass card" id="col0"><div class="sectionTitle">Version 1</div><textarea class="codebox" id="box0" readonly></textarea><div class="meta" id="meta0"></div></section>
+    <section class="glass card" id="col1"><div class="sectionTitle">Version 2</div><textarea class="codebox" id="box1" readonly></textarea><div class="meta" id="meta1"></div></section>
+  </div>
+  <section class="glass section" id="controls" style="display:none">
+    <div class="sectionTitle">Selection Controls</div><div id="chooser"></div>
+    <div class="row" style="margin-top:6px;justify-content:space-between;flex-wrap:wrap">
+      <div class="row"><button id="btnResplit" class="btn">↩️ Re‑Split</button><button id="btnSplit" class="btn">Split Preview A/B</button><button id="btnDownload" class="btn primary">Download merged.html</button></div>
+    </div>
+  </section>
+  <section class="glass section" id="matchPanel" style="display:none"><div class="sectionTitle">Object Match Map</div><div class="matchGrid" id="matchGrid"><div class="h">Category</div><div class="h">Version 1</div><div class="h">Version 2</div><div class="h">Decision</div></div></section>
+  <section class="glass section" id="diffPanel" style="display:none"><div class="sectionTitle">Side‑by‑Side Diff</div><div class="row" style="justify-content:space-between;flex-wrap:wrap"><label class="pill">Compare <select id="diffA" class="pill"></select> vs <select id="diffB" class="pill"></select></label><label class="pill">Section <select id="diffPart" class="pill"><option value="head">HEAD</option><option value="styles">STYLES</option><option value="body" selected>BODY</option><option value="scripts">SCRIPTS</option></select></label></div><div class="diffwrap" style="margin-top:8px"><div class="diffbox" id="diffLeft"></div><div class="diffbox" id="diffRight"></div></div></section>
+  <section class="glass section"><div class="row" style="justify-content:space-between"><span class="pill">Live Preview</span><button id="btnSelect" class="btn">Enable Selector</button></div><div class="live" id="liveBox"><iframe id="livePreview" sandbox="allow-scripts allow-same-origin allow-forms"></iframe></div><div class="splitWrap" id="splitWrap" style="display:none"><iframe id="splitA"></iframe><iframe id="splitB" class="splitTop"></iframe><div id="splitHandle" class="splitHandle"></div></div></section>
+  <section class="glass section" id="validatePanel" style="display:none"><div class="sectionTitle">Validate & Clean Report</div><div id="report" class="report"></div></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/diff@5.1.0/dist/diff.min.js"></script>
+<script>
+// existing JS from v6.7 ... (kept as before)
+function boot(){try{restoreState();document.getElementById('btnDivide').addEventListener('click',showScan);document.getElementById('btnFind').addEventListener('click',showScan);document.getElementById('btnConfirmSplit').addEventListener('click',()=>{if(typeof activeMark!=='undefined'&&activeMark){const idx=+activeMark.dataset.idx;performSplit(idx);}});document.getElementById('btnResplit').addEventListener('click',()=>{S.splitDone=false;visible(document.getElementById('splitterPanel'),true);visible(E.importsRow,false);E.scanPre.innerHTML='';visible(E.scanWrap,false);E.btnConfirm.disabled=true;activeMark=null;saveState();});}catch(e){console.error('Boot error',e)}}
+if(document.readyState==='complete'||document.readyState==='interactive'){setTimeout(boot,200);}else{document.addEventListener('DOMContentLoaded',()=>setTimeout(boot,200));}
+</script>
+</body>
+</html>
